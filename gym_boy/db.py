@@ -782,7 +782,7 @@ class Database:
                 "SELECT id, bw_ratio FROM exercises WHERE name = ?", (item.exercise.strip(),)
             ).fetchone()
             if not row:
-                raise ValueError(f"动作“{item.exercise}”不存在，请先在“管理动作”中添加")
+                raise ValueError(f"动作“{item.exercise}”不存在，请先通过“工具 → 管理动作…”添加")
             item = _validate_plan_item(item, bodyweight=row["bw_ratio"] > 0)
             rows.append((plan_id, weekday, position, row["id"], item.sets, item.reps, item.weight))
         self.conn.execute("DELETE FROM plan_items WHERE plan_id = ? AND weekday = ?", (plan_id, weekday))

@@ -284,17 +284,20 @@ class AnalysisTest(unittest.TestCase):
         latest = self.db.get_records(exercise="杠铃卧推")[0]
         prs = {label: (value, best) for label, value, best, _ in analysis.new_records(latest, self.records)}
         self.assertEqual(prs["最大重量"], (65, 62.5))
-        self.assertEqual(set(prs), {"最大重量", "估算1RM", "单次训练容量"})
+        self.assertEqual(set(prs), {"最大重量", "估算1RM"})
         # 第一次练的动作不算破纪录；比更早记录差的也不算
         squat = self.db.get_records(exercise="杠铃深蹲")[0]
         self.assertEqual(analysis.new_records(squat, self.records), [])
         rid = self.db.save_record("2026-11-23", "杠铃卧推", [SetEntry(5, 60)])
         self.assertEqual(analysis.new_records(self.db.get_record(rid), self.db.get_records()), [])
+        # 仅组数/容量提升、重量与次数未突破 → 不算破纪录
+        rid = self.db.save_record("2026-11-24", "杠铃卧推", [SetEntry(8, 65)] * 8)
+        self.assertEqual(analysis.new_records(self.db.get_record(rid), self.db.get_records()), [])
 
     def test_new_records_ignores_later_sessions(self):
         rid = self.db.save_record("2026-11-05", "杠铃卧推", [SetEntry(8, 61)] * 3)
         prs = analysis.new_records(self.db.get_record(rid), self.db.get_records())
-        self.assertEqual([p[0] for p in prs], ["最大重量", "估算1RM", "单次训练容量"])
+        self.assertEqual([p[0] for p in prs], ["最大重量", "估算1RM"])
         self.assertEqual(prs[0][2], 60)
 
     def test_suggest_overload(self):

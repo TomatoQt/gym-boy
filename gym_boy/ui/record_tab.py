@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from .. import analysis
 from ..db import CATEGORIES, WEEKDAYS, PlanItem, Record, SetEntry, describe_weight, format_weight
 from .calendar import DateEntry
-from .common import make_tree, parse_int, parse_number, px, show_toast
+from .common import make_tree, parse_int, parse_number, px, show_toast, weight_nudge_button
 
 if TYPE_CHECKING:
     from .app import App
@@ -58,14 +58,19 @@ class RecordTab(ttk.Frame):
         self.category_var = tk.StringVar(value="其他")
         ttk.Combobox(row, textvariable=self.category_var, values=CATEGORIES,
                      width=7, state="readonly").pack(side="left")
-        ttk.Button(row, text="管理动作…", command=self.app.open_exercise_manager).pack(side="left", padx=(14, 0))
 
         ttk.Label(form, text="备注").grid(row=3, column=0, sticky="w", pady=4)
         self.note_var = tk.StringVar()
         ttk.Entry(form, textvariable=self.note_var).grid(row=3, column=1, sticky="ew")
 
-        self.last_label = ttk.Label(form, foreground="#5a6270", wraplength=px(620), justify="left")
-        self.last_label.grid(row=4, column=0, columnspan=2, sticky="w", pady=(6, 8))
+        tip = ttk.Frame(form)
+        tip.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 8))
+        self.last_label = ttk.Label(tip, foreground="#5a6270", wraplength=px(620), justify="left")
+        self.last_label.pack(anchor="w")
+        self.overload_label = tk.Label(
+            tip, text="", fg="#b35c00", bg="#fff6dc", justify="left",
+            wraplength=px(620), padx=8, pady=4, anchor="w")
+        # 有建议时再 pack，避免占空位
 
         box = ttk.LabelFrame(form, text="每组数据", padding=10)
         box.grid(row=5, column=0, columnspan=2, sticky="nsew")
@@ -78,7 +83,8 @@ class RecordTab(ttk.Frame):
         self.weight_label = ttk.Label(inputs, text="重量 (kg)")
         self.weight_label.pack(side="left")
         self.weight_entry = ttk.Entry(inputs, textvariable=self.weight_var, width=8)
-        self.weight_entry.pack(side="left", padx=(6, 14))
+        self.weight_entry.pack(side="left", padx=(6, 4))
+        weight_nudge_button(inputs, self.weight_var).pack(side="left", padx=(0, 14))
         ttk.Label(inputs, text="次数").pack(side="left")
         self.reps_entry = ttk.Entry(inputs, textvariable=self.reps_var, width=6)
         self.reps_entry.pack(side="left", padx=(6, 14))
@@ -176,23 +182,27 @@ class RecordTab(ttk.Frame):
             self.sets = []
         self.exercise_var.set(item.exercise)
         self.on_exercise_changed()
-        weight = item.weight
-        try:
-            before = self.date_entry.get()
-        except ValueError:
-            before = None
-        last = self.db.last_record(item.exercise, before=before, exclude_id=self.editing_id)
-        if last:
-            suggested = analysis.suggest_overload(
-                last, target_reps=item.reps, target_sets=item.sets, target_weight=item.weight)
-            if suggested is not None:
-                weight = suggested
-        self.weight_var.set("" if weight is None else format_weight(weight))
+        # 始终填入计划中规划的重量；若上次已达标，由高亮提示建议加重量，不改计划值
+        self.weight_var.set("" if item.weight is None else format_weight(item.weight))
         self.reps_var.set(str(item.reps))
         self.count_var.set(str(item.sets))
-        target = self.weight_entry if weight is None else self.reps_entry
+        target = self.weight_entry if item.weight is None else self.reps_entry
         target.focus_set()
         target.select_range(0, "end")
+
+    def _plan_item_for(self, exercise: str) -> PlanItem | None:
+        """所选日期的当前计划中，与该动作同名的安排（用于对照目标判断超负荷）。"""
+        try:
+            day = date.fromisoformat(self.date_entry.get())
+        except ValueError:
+            return None
+        planned = self.db.active_plan_week()
+        if planned is None:
+            return None
+        for item in planned[1][day.weekday()]:
+            if item.exercise == exercise:
+                return item
+        return None
 
     def on_exercise_changed(self) -> None:
         name = self.exercise_var.get().strip()
@@ -217,6 +227,8 @@ class RecordTab(ttk.Frame):
         name = self.exercise_var.get().strip()
         draft = self.draft_record()
         self.weight_label.config(text="附加重量 (kg)" if draft.is_bodyweight else "重量 (kg)")
+        self.overload_label.pack_forget()
+        self.overload_label.config(text="")
         if not name:
             self.last_label.config(text="提示：选择动作后，这里会显示该动作上一次的训练情况，方便安排渐进超负荷。")
             return
@@ -225,13 +237,19 @@ class RecordTab(ttk.Frame):
         except ValueError:
             before = None
         last = self.db.last_record(name, before=before, exclude_id=self.editing_id)
+        tip = ""
         if last:
             lines = [f"上次训练（{last.train_date}）：{last.summary()}",
                      f"最大重量 {format_weight(last.max_weight)} kg · 训练容量 {last.volume:,.0f} kg · "
                      f"估算1RM {last.best_1rm:.1f} kg"]
-            suggested = analysis.suggest_overload(last)
+            plan = self._plan_item_for(name)
+            if plan is not None:
+                suggested = analysis.suggest_overload(
+                    last, target_reps=plan.reps, target_sets=plan.sets, target_weight=plan.weight)
+            else:
+                suggested = analysis.suggest_overload(last)
             if suggested is not None:
-                lines.append(analysis.overload_message(last, suggested))
+                tip = analysis.overload_message(last, suggested)
         else:
             lines = [f"“{name}”在此日期之前暂无训练记录。"]
         if draft.is_bodyweight:
@@ -243,6 +261,9 @@ class RecordTab(ttk.Frame):
             else:
                 lines.append("自重动作：尚未记录体重，自重部分暂按 0 计算，请到“身体数据”页记录体重。")
         self.last_label.config(text="\n".join(lines))
+        if tip:
+            self.overload_label.config(text=tip)
+            self.overload_label.pack(anchor="w", fill="x", pady=(6, 0))
 
     def refresh_day(self) -> None:
         try:

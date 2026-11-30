@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from .. import analysis
 from ..db import CATEGORIES, WEEKDAYS, PlanItem, describe_weight, format_weight
-from .common import make_tree, parse_int, parse_number, px
+from .common import make_tree, parse_int, parse_number, px, weight_nudge_button
 
 if TYPE_CHECKING:
     from .app import App
@@ -101,7 +101,8 @@ class PlanTab(ttk.Frame):
         self.weight_label = ttk.Label(form, text="目标重量 (kg)")
         self.weight_label.pack(side="left")
         weight_entry = ttk.Entry(form, textvariable=self.weight_var, width=8)
-        weight_entry.pack(side="left", padx=(6, 6))
+        weight_entry.pack(side="left", padx=(6, 4))
+        weight_nudge_button(form, self.weight_var).pack(side="left", padx=(0, 6))
         ttk.Label(form, text="可留空", foreground="#8a93a3").pack(side="left")
         for widget in (reps_entry, weight_entry):
             widget.bind("<Return>", lambda e: self.add_item())
@@ -242,7 +243,7 @@ class PlanTab(ttk.Frame):
             if not name:
                 raise ValueError("请选择动作")
             if self.db.exercise_category(name) is None:
-                raise ValueError(f"动作“{name}”不存在，请先通过“记录训练”页的“管理动作…”添加")
+                raise ValueError(f"动作“{name}”不存在，请先通过“工具 → 管理动作…”添加")
             bodyweight = self.db.exercise_ratio(name) > 0
             sets = parse_int(self.sets_var.get(), "组数", 1, 50)
             reps = parse_int(self.reps_var.get(), "次数", 1, 1000)

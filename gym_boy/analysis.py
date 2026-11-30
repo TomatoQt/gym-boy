@@ -108,8 +108,8 @@ def personal_bests(records: list[Record]) -> list[dict]:
     return result
 
 
-# 破纪录比较的指标：(Record 属性, 名称, 单位)
-PR_METRICS = [("max_weight", "最大重量", "kg"), ("best_1rm", "估算1RM", "kg"), ("volume", "单次训练容量", "kg")]
+# 破纪录比较的指标：仅看单次动作重量（含估算1RM），不含训练容量
+PR_METRICS = [("max_weight", "最大重量", "kg"), ("best_1rm", "估算1RM", "kg")]
 
 OVERLOAD_STEP = 2.5
 

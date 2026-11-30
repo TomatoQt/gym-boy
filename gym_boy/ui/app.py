@@ -91,6 +91,9 @@ class App(tk.Tk):
         file_menu.add_separator()
         file_menu.add_command(label="退出", command=self.on_close)
         menubar.add_cascade(label="文件", menu=file_menu)
+        tools_menu = tk.Menu(menubar, tearoff=False)
+        tools_menu.add_command(label="管理动作…", command=self.open_exercise_manager)
+        menubar.add_cascade(label="工具", menu=tools_menu)
         help_menu = tk.Menu(menubar, tearoff=False)
         help_menu.add_command(label="指标说明", command=self.show_help)
         menubar.add_cascade(label="帮助", menu=help_menu)
@@ -317,8 +320,10 @@ class App(tk.Tk):
             f"数据备份：每天第一次启动时自动备份数据库，保留最近 {backup.AUTO_KEEP} 天（文件 → 打开自动备份文件夹）。"
             "“文件 → 完整备份…”会把动作、训练记录、身体数据和训练计划存成一个文件，可在其他电脑上恢复。\n\n"
             "数据目录：首次启动时选择，之后可在“文件 → 更换数据目录…”中修改（需重启）。"
-            "渐进超负荷：上次各组重量相同且没有掉次数时，记录页会提示可增加的重量；"
-            "从计划填入动作时，若已达到目标组数/次数/重量，会自动填入建议重量。"),
+            "渐进超负荷：上次各组重量相同且没有掉次数时（有计划则对照目标组数/次数/重量），"
+            "记录页会高亮提示可增加的重量；从计划填入动作时仍使用计划中的目标重量，"
+            "需要加码时可用重量旁的 +2.5kg 按钮。\n\n"
+            "破纪录：保存训练后若该动作的最大重量或估算1RM刷新个人最佳，会弹出提示（不含训练容量）。"),
             parent=self)
 
     def on_close(self) -> None:

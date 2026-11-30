@@ -5,6 +5,9 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import ttk
 
+from ..analysis import OVERLOAD_STEP
+from ..db import format_weight
+
 CATEGORY_COLORS = {
     "胸": "#e4572e", "背": "#2f6fde", "腿": "#29a35a", "肩": "#f0a202",
     "手臂": "#8e44ad", "核心": "#17a2b8", "有氧": "#e83e8c", "其他": "#7f8c8d",
@@ -36,6 +39,23 @@ def parse_int(text: str, label: str, low: int, high: int) -> int:
     if value != int(value):
         raise ValueError(f"{label}必须是整数")
     return int(value)
+
+
+def nudge_weight(var: tk.StringVar, delta: float = OVERLOAD_STEP) -> None:
+    """把重量输入框当前值增减 delta kg；空或非数字按 0 起算。"""
+    text = var.get().strip()
+    try:
+        current = float(text) if text else 0.0
+    except ValueError:
+        current = 0.0
+    var.set(format_weight(current + delta))
+
+
+def weight_nudge_button(parent, var: tk.StringVar, delta: float = OVERLOAD_STEP) -> ttk.Button:
+    """重量输入旁的 +2.5kg 微调按钮。"""
+    sign = "+" if delta >= 0 else ""
+    return ttk.Button(parent, text=f"{sign}{format_weight(delta)}kg", width=7,
+                      command=lambda: nudge_weight(var, delta))
 
 
 def make_tree(parent, columns, height=10, selectmode="extended") -> ttk.Treeview:
