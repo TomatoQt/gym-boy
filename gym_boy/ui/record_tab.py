@@ -50,10 +50,9 @@ class RecordTab(ttk.Frame):
         row = ttk.Frame(form)
         row.grid(row=2, column=1, sticky="ew")
         self.exercise_var = tk.StringVar()
-        self.exercise_cb = ttk.Combobox(row, textvariable=self.exercise_var, width=22)
+        self.exercise_cb = ttk.Combobox(row, textvariable=self.exercise_var, width=22, state="readonly")
         self.exercise_cb.pack(side="left")
         self.exercise_cb.bind("<<ComboboxSelected>>", lambda e: self.on_exercise_changed())
-        self.exercise_cb.bind("<FocusOut>", lambda e: self.on_exercise_changed())
         ttk.Label(row, text="部位").pack(side="left", padx=(14, 6))
         self.category_var = tk.StringVar(value="其他")
         ttk.Combobox(row, textvariable=self.category_var, values=CATEGORIES,
@@ -86,7 +85,7 @@ class RecordTab(ttk.Frame):
         self.weight_entry.pack(side="left", padx=(6, 4))
         weight_nudge_button(inputs, self.weight_var).pack(side="left", padx=(0, 14))
         ttk.Label(inputs, text="次数").pack(side="left")
-        self.reps_entry = ttk.Entry(inputs, textvariable=self.reps_var, width=6)
+        self.reps_entry = ttk.Spinbox(inputs, from_=1, to=100, textvariable=self.reps_var, width=4)
         self.reps_entry.pack(side="left", padx=(6, 14))
         ttk.Label(inputs, text="组数").pack(side="left")
         ttk.Spinbox(inputs, from_=1, to=20, textvariable=self.count_var, width=4).pack(side="left", padx=(6, 14))
@@ -371,7 +370,9 @@ class RecordTab(ttk.Frame):
             day = self.date_entry.get()
             name = self.exercise_var.get().strip()
             if not name:
-                raise ValueError("请选择或输入动作名称")
+                raise ValueError("请选择动作")
+            if self.db.exercise_category(name) is None:
+                raise ValueError(f"动作“{name}”不存在，请先通过“工具 → 管理动作…”添加")
             if not self.sets:
                 raise ValueError("请至少添加一组数据（填写重量和次数后点击“添加组”）")
             record_id = self.db.save_record(day, name, self.sets, self.note_var.get().strip(),
