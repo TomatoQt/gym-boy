@@ -7,6 +7,7 @@ from tkinter import ttk
 from typing import TYPE_CHECKING
 
 import matplotlib
+from matplotlib import font_manager
 
 matplotlib.use("TkAgg")
 import matplotlib.dates as mdates  # noqa: E402
@@ -20,8 +21,22 @@ from .common import CATEGORY_COLORS, RANGES, make_tree  # noqa: E402
 if TYPE_CHECKING:
     from .app import App
 
-matplotlib.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "DejaVu Sans"]
-matplotlib.rcParams["axes.unicode_minus"] = False
+
+def _configure_chinese_font() -> None:
+    """按本机已安装字体设置 matplotlib 中文回退，避免 macOS 落到 DejaVu Sans。"""
+    candidates = [
+        "PingFang SC", "Heiti SC", "Songti SC", "Hiragino Sans GB",
+        "Microsoft YaHei", "Microsoft YaHei UI", "SimHei",
+        "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC",
+        "WenQuanYi Micro Hei", "Arial Unicode MS", "DejaVu Sans",
+    ]
+    available = {f.name for f in font_manager.fontManager.ttflist}
+    chosen = [name for name in candidates if name in available] or ["DejaVu Sans"]
+    matplotlib.rcParams["font.sans-serif"] = chosen
+    matplotlib.rcParams["axes.unicode_minus"] = False
+
+
+_configure_chinese_font()
 
 
 class ChartTab(ttk.Frame):
